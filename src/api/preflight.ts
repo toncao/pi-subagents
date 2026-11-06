@@ -420,6 +420,7 @@ export async function resolveSubagentLaunchContract(input: SubagentLaunchContrac
 			primaryModelFromParent: modelOrigin === "inherited" || inheritsParentModel(input.model, agent.model, input.parentModel),
 			origin: modelOrigin,
 			knownProviders: input.knownProviders,
+			fallbackModels: context === "fork" ? undefined : agent.fallbackModels,
 		}).model, effectiveThinkingConfig, input.thinking !== undefined);
 	if (!externalRunner) {
 		try {

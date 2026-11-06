@@ -116,6 +116,7 @@ export class HerdrPiSession<C extends PlacementSockets = PlacementSockets> imple
 	async dispose() { if (this.#disposed) return; this.#disposed = true; if (this.#replyTimer) clearInterval(this.#replyTimer); this.bridge.close(); await this.bridgeForward.close(); await this.owner.cleanup(this.#aborted); }
 	/** The transcript a pane on this machine saves (see serializeHerdrPiLaunch); undefined for a pane elsewhere. */
 	localSessionFile: string | undefined;
+	async switchModel(_model: string): Promise<void> { throw new Error("Pane-native sessions do not support live account-alias model switching."); }
 	get messages() { return this.#messages; } get sessionFile() { return this.localSessionFile; } get sessionId() { return this.identity.nativeSessionId; } get modelId() { return this.model; }
 	get machineEvidence() { return { provider: this.owner.machine.provider, machineId: this.identity.machineId, ...(this.#initialGit ? { initial: this.#initialGit } : {}), ...(this.#finalGit ? { final: this.#finalGit } : {}) }; }
 	get placementSnapshot() { return this.owner.snapshot; }

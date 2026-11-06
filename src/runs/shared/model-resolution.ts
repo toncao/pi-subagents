@@ -706,7 +706,7 @@ export function resolveSameModelAccountFallbacks(
 	fallbackModels: readonly string[] | undefined,
 	availableModels: AvailableModelInfo[] | undefined,
 	preferredProvider?: string,
-	options?: { scope?: ModelScopeCheckRule | ModelScopeCheckRule[]; onWarn?: (violation: ModelScopeViolation) => void },
+	options?: { scope?: ModelScopeCheckRule | ModelScopeCheckRule[]; onWarn?: (violation: ModelScopeViolation) => void; knownProviders?: KnownProviders },
 ): string[] {
 	if (!currentModel || !fallbackModels?.length || !availableModels?.length) return [];
 	const resolved: string[] = [];
