@@ -65,6 +65,11 @@
 - If `status` cannot list runs while a child is waiting for an answer, it now reports the listing error and the question. Previously the question replaced the error and `status` appeared to succeed. Thanks to [@codelllc09](https://github.com/codelllc09) for #3379.
 - A `checkpointBeforeDeadlineMs` checkpoint, or any steer, that reached the child only after the run timed out or was stopped was reported as `delivered`, though the child never got a turn to act on it. This happens when one tool call outlives the deadline: Pi adds the queued steer to the transcript after the kill. Such a steer is now reported as failed, with the reason that the child timed out or was stopped before acting on it. Thanks to [@qiuos](https://github.com/qiuos) for the report (#3408).
 
+### Fork behavior
+
+- Resolve ordered `fallbackModels` before fresh native child startup when the configured primary is absent from the active model registry. Preserve the original requested model, skip unavailable candidates without fabricating attempts, and retain scope, explicit-pin, existing-session and no-replay boundaries across foreground, async and launch-contract preflight paths.
+- Honor ordered `fallbackModels` for broader provider/model failures, including HTTP 401, only while the child has zero useful output, tool history, or mutation evidence. Each zero-progress candidate starts a new child attempt under the original deadline and records attempt evidence; after progress, the existing no-replay contract still permits only same-session exact-model account continuation for rate/quota failures.
+- Preserve configured `fallbackModels` as a narrow no-replay recovery path after completed tools: rate/quota failures may switch the same live child session only to an exact-model account alias, while cancellation, budgets, structured output, incomplete/failed tool history, and cross-provider routes fail closed. Foreground and detached results retain per-account attempt evidence.
 ## [0.90.0] - 2026-11-22
 
 ### Highlights
