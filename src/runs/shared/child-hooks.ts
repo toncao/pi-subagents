@@ -7,6 +7,7 @@ import type { ChildToolDiagnostic } from "./tool-availability.ts";
 import type { ChildHookExtension, ChildSessionLaunch } from "./child-session.ts";
 import type { ChildTranscriptWriter } from "../../shared/child-transcript.ts";
 import { projectRuntimeAcknowledgedExtensions } from "./runtime-acknowledged-extensions.ts";
+import { registerSourceSlicePolicy } from "./source-slice-policy.ts";
 
 type OwnedCapture = Required<Pick<ChildRuntimeConfig, "toolDiagnostic" | "runtimeAcknowledgements">>;
 type PromptProof = { config: ChildRuntimeConfig; snapshot: string; factories?: ChildHookExtension["factory"][]; observeNext?: ReadonlyDrainObservation; observation?: ReadonlyDrainObservation; capture?: OwnedCapture };
@@ -137,6 +138,7 @@ function childHooks(config: ChildRuntimeConfig, capture?: OwnedCapture, holdFina
 			}
 		} },
 	];
+	if (config.sourceSlicePaths) hooks.push({ name: "pi-subagents:source-slice", factory: (pi) => registerSourceSlicePolicy(pi, config.sourceSlicePaths!) });
 	if (config.fanoutChild) hooks.push({ name: "pi-subagents:fanout-child", factory: (pi) => registerFanoutChildSubagentExtension(pi, runtime) });
 	hooks.push({ name: "pi-subagents:prompt-boundary", factory: (pi) => registerSubagentPromptBoundary(pi, runtime) });
 	if (proof) {
