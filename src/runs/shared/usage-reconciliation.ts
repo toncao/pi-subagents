@@ -41,6 +41,18 @@ function validTimestamp(message: UsageMessage): string | number | undefined {
 	return undefined;
 }
 
+/** Usage accrued since `previous` (all fields, including turns). */
+export function usageSince(current: Usage, previous: Usage): Usage {
+	return {
+		input: current.input - previous.input,
+		output: current.output - previous.output,
+		cacheRead: current.cacheRead - previous.cacheRead,
+		cacheWrite: current.cacheWrite - previous.cacheWrite,
+		cost: current.cost - previous.cost,
+		turns: current.turns - previous.turns,
+	};
+}
+
 export function reconcileAttemptUsage(live: Usage, messages: readonly UsageMessage[], baseline: number): Usage {
 	if (!Number.isInteger(baseline) || baseline < 0 || messages.length < baseline) return { ...live };
 

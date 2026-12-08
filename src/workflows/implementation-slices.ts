@@ -166,7 +166,7 @@ export class ImplementationSlices {
 		if (!record(value)) throw new Error("Slice contract must be an object.");
 		fields(value, ["key", "deliverable", "paths", "inputs", "dependencies", "criteria", "validationScope", "writer", "parent", "reviewer", "firstProgressMs", "checkpointIntervalMs", "successorOf", "brief"]);
 		if (typeof value.key !== "string" || !KEY.test(value.key) || this.keys.has(value.key)) throw new Error("Invalid or reused slice key; select an explicit successor instead of retrying unchanged work.");
-		if ([...this.active.values()].some(({ receipt }) => receipt.state === "writing" || receipt.state === "review-required")) throw new Error("Only one active slice is allowed per workflow; do not share a writer target.");
+		if (this.active.size > 0) throw new Error("Only one active slice is allowed per workflow; finish this workflow and make a separate parent decision before beginning another slice.");
 		if (!Array.isArray(value.paths) || value.paths.length < 1 || value.paths.length > MAX_FILES) throw new Error("Slice requires 1-8 exact deliverable paths.");
 		const paths = value.paths.map((file) => this.exactPath(file));
 		if (new Set(paths).size !== paths.length || paths.some((file) => file === this.root || file.startsWith(this.root + path.sep))) throw new Error("Duplicate or journal-owned slice path.");
@@ -195,7 +195,6 @@ export class ImplementationSlices {
 			if (accepted.acceptance?.revision !== item.revision) throw new Error("Slice dependency is not accepted at this revision.");
 			return { attempt: item.attempt, revision: item.revision };
 		});
-		if (this.active.size > 0) throw new Error("Finish this workflow and make a separate parent decision before beginning another slice.");
 		const spec: SliceSpec = { key: value.key, deliverable: text(value.deliverable, "deliverable"), paths, inputs, dependencies, criteria: text(value.criteria, "criteria"), validationScope: "source-only", reviewer: agent(value.reviewer), firstProgressMs: positive(value.firstProgressMs, "firstProgressMs"), checkpointIntervalMs: positive(value.checkpointIntervalMs, "checkpointIntervalMs") };
 		if (value.brief !== undefined) {
 			if (!record(value.brief)) throw new Error("Invalid slice brief.");

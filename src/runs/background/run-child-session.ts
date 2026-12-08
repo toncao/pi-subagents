@@ -27,7 +27,7 @@ import { effectiveToolTimeoutMs, formatToolTimeoutMessage, toolTimeoutCallKey } 
 import { createReportedChildSessionInput, type InProcessChildLaunch } from "../shared/child-launch.ts";
 import { createPartialOutputTracker, formatPartialOutput, type PartialOutputCause } from "../shared/partial-output.ts";
 import { childSessionHasQueuedMessages, projectChildSessionEventForJson, type ChildSession, type ChildSessionEvent, type ChildSessionFactory } from "../shared/child-session.ts";
-import { reconcileAttemptUsage } from "../shared/usage-reconciliation.ts";
+import { reconcileAttemptUsage, usageSince } from "../shared/usage-reconciliation.ts";
 import { isOrdinaryToolForMidToolExit } from "../shared/process-signal.ts";
 import { STRUCTURED_OUTPUT_FOLLOW_UP } from "../shared/structured-output.ts";
 import { formatSteerMessage } from "../shared/subagent-prompt-runtime.ts";
@@ -170,17 +170,6 @@ function isTerminalAssistantStop(message: Message): boolean {
 
 function emptyUsage(): Usage {
 	return { input: 0, output: 0, cacheRead: 0, cacheWrite: 0, cost: 0, turns: 0 };
-}
-
-function usageSince(current: Usage, previous: Usage): Usage {
-	return {
-		input: current.input - previous.input,
-		output: current.output - previous.output,
-		cacheRead: current.cacheRead - previous.cacheRead,
-		cacheWrite: current.cacheWrite - previous.cacheWrite,
-		cost: current.cost - previous.cost,
-		turns: current.turns - previous.turns,
-	};
 }
 
 function omitUndefined<T extends object>(value: T): T {

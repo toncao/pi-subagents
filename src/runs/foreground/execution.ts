@@ -113,7 +113,7 @@ import {
 } from "../../watchdog/child-status.ts";
 import { buildInProcessChildLaunch, createReportedChildSessionInput } from "../shared/child-launch.ts";
 import { childSessionFactory, childSessionHasQueuedMessages, projectChildSessionEventForJson, type ChildSession, type ChildSessionEvent } from "../shared/child-session.ts";
-import { reconcileAttemptUsage } from "../shared/usage-reconciliation.ts";
+import { reconcileAttemptUsage, usageSince } from "../shared/usage-reconciliation.ts";
 import { clearProviderRetry, observeProviderDiagnostics, snapshotProviderDiagnostics } from "../../shared/provider-diagnostics.ts";
 import { editsLocalDisk } from "../shared/rex-machine.ts";
 import { pauseForSupervisorWait, startPausableTimer, type PausableTimer } from "../shared/supervisor-wait-timer.ts";
@@ -145,17 +145,6 @@ function sumUsage(target: Usage, source: Usage): void {
 	target.cacheWrite += source.cacheWrite;
 	target.cost += source.cost;
 	target.turns += source.turns;
-}
-
-function usageSince(current: Usage, previous: Usage): Usage {
-	return {
-		input: current.input - previous.input,
-		output: current.output - previous.output,
-		cacheRead: current.cacheRead - previous.cacheRead,
-		cacheWrite: current.cacheWrite - previous.cacheWrite,
-		cost: current.cost - previous.cost,
-		turns: current.turns - previous.turns,
-	};
 }
 
 function persistSingleResultMetadata(input: {
@@ -1965,9 +1954,7 @@ async function runSyncCompletionInner(
 		agent.modelProvider ?? options.preferredModelProvider,
 		{ scope: options.modelScope, knownProviders: options.knownProviders },
 	);
-	const fallbackCandidates = resolvedFallbacks;
-	const launchPrimary = selectedModel;
-	const modelCandidates = [launchPrimary, ...fallbackCandidates]
+	const modelCandidates = [selectedModel, ...resolvedFallbacks]
 		.filter((candidate): candidate is string => Boolean(candidate));
 	const modelsToTry = modelCandidates.length > 0
 		? modelCandidates.map((candidate) => applyThinkingSuffix(candidate, options.thinkingOverride ?? agent.thinking, options.thinkingOverride !== undefined))
@@ -2083,6 +2070,7 @@ async function runSyncCompletionInner(
 		let recoveryPrompt = task;
 		let candidateResult: SingleResult | undefined;
 		let recoveryDiagnostic: string | undefined;
+		let usageBudgetExhausted = false;
 		for (let attemptIndex = 0; attemptIndex < 2; attemptIndex++) {
 			const outputSnapshot = captureSingleOutputSnapshot(options.outputPath);
 			const attemptResult = await runSingleAttempt(runtimeCwd, agent, recoveryPrompt, candidate, attemptOptions, {
@@ -2116,7 +2104,7 @@ async function runSyncCompletionInner(
 			totalToolCount += attemptResult.progressSummary?.toolCount ?? 0;
 			totalDurationMs += attemptResult.progressSummary?.durationMs ?? 0;
 			if (attemptResult.exitCode === 0 && !attemptResult.error) break;
-			const usageBudgetExhausted = usageBudgetState(options.usageBudget, {
+			usageBudgetExhausted = usageBudgetState(options.usageBudget, {
 				inputTokens: aggregateUsage.input,
 				outputTokens: aggregateUsage.output,
 				costUsd: aggregateUsage.cost,
@@ -2173,11 +2161,6 @@ async function runSyncCompletionInner(
 			break modelAttemptsLoop;
 		}
 		const nextModel = modelsToTry[modelIndex + 1];
-		const usageBudgetExhausted = usageBudgetState(options.usageBudget, {
-			inputTokens: aggregateUsage.input,
-			outputTokens: aggregateUsage.output,
-			costUsd: aggregateUsage.cost,
-		})?.exhausted === true;
 		const zeroProgressFallback = Boolean(nextModel)
 			&& !candidateResult.stopped
 			&& !candidateResult.detached

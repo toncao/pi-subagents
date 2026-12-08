@@ -100,6 +100,7 @@ import { collectDynamicResults, DynamicFanoutError, materializeDynamicParallelSt
 import { claimRunFanoutBatch, getRunFanoutBudgetSnapshot } from "../shared/run-fanout-budget.ts";
 import { nestedSummaryFromAsyncStatus, projectNestedEvents, resolveNestedAsyncDir, writeNestedEvent } from "../shared/nested-events.ts";
 import { formatZeroProgressFallbackNote, isContextOverflow, isSameModelAccountFallback, isZeroProgressModelFailureAttempt } from "../shared/model-resolution.ts";
+import { usageSince } from "../shared/usage-reconciliation.ts";
 import { processTerminalPath, writeProcessTerminalCandidate, type ProcessTerminalCandidate } from "./process-terminal.ts";
 import { persistRunnerStartupFailure } from "./runner-startup-failure.ts";
 import { currentRecordedPid } from "./boot-id.ts";
@@ -425,24 +426,9 @@ function emptyUsage(): Usage {
 }
 
 function usageAfterAttempts(total: Usage, attempts: readonly ModelAttempt[]): Usage {
-	const used = emptyUsage();
-	for (const attempt of attempts) {
-		if (!attempt.usage) continue;
-		used.input += attempt.usage.input;
-		used.output += attempt.usage.output;
-		used.cacheRead += attempt.usage.cacheRead;
-		used.cacheWrite += attempt.usage.cacheWrite;
-		used.cost += attempt.usage.cost;
-		used.turns += attempt.usage.turns;
-	}
-	return {
-		input: total.input - used.input,
-		output: total.output - used.output,
-		cacheRead: total.cacheRead - used.cacheRead,
-		cacheWrite: total.cacheWrite - used.cacheWrite,
-		cost: total.cost - used.cost,
-		turns: total.turns - used.turns,
-	};
+	let remaining = total;
+	for (const attempt of attempts) if (attempt.usage) remaining = usageSince(remaining, attempt.usage);
+	return remaining;
 }
 
 function tokenUsageFromUsage(usage: Usage | undefined): TokenUsage | null {
@@ -1374,19 +1360,6 @@ export async function runSingleStepInner(
 		const accountFallback = run.sameSessionAccountFallback;
 		delete run.sameSessionAccountFallback;
 		const selectedCandidate = accountFallback?.attemptedCandidates.at(-1) ?? candidate ?? run.model;
-		if (accountFallback) {
-			run.attemptedModels = [...accountFallback.attemptedCandidates];
-			run.modelAttempts = [
-				...accountFallback.failedAttempts,
-				{
-					model: selectedCandidate ?? "default",
-					success: effectiveExitCode === 0 && !error,
-					exitCode: effectiveExitCode,
-					...(error ? { error } : {}),
-					usage: usageAfterAttempts(run.usage, accountFallback.failedAttempts),
-				},
-			];
-		}
 		finalOutputSnapshot = outputSnapshot;
 		if (step.toolBudget) {
 			const toolMessages = run.messages.filter((message) => message.role === "toolResult");

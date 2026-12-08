@@ -2,7 +2,7 @@ import * as fs from "node:fs";
 import * as path from "node:path";
 import type { ExtensionAPI } from "@earendil-works/pi-coding-agent";
 
-export const SOURCE_SLICE_BINDING = "pi-subagents.source-slice/1";
+const SOURCE_SLICE_BINDING = "pi-subagents.source-slice/1";
 export function sourceSlicePaths(bindings: Record<string, unknown> | undefined): string[] | undefined {
 	const value = bindings?.[SOURCE_SLICE_BINDING];
 	if (value === undefined) return undefined;
